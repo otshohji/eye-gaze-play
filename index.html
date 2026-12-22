@@ -10,7 +10,7 @@ button{font-size:22px;padding:16px 34px;border-radius:999px;border:0;background:
 #cal{position:fixed;inset:0;display:none;background:linear-gradient(#ffeef5,#e8f6ff);z-index:8}
 #calDot{position:absolute;width:54px;height:54px;border-radius:50%;background:#ffd166;transform:translate(-50%,-50%);display:grid;place-items:center;font-size:28px}
 #msg{position:fixed;top:14px;left:0;right:0;text-align:center;font-size:22px;color:#234;z-index:5;text-shadow:0 1px #fff}
-video{position:fixed;right:10px;bottom:10px;width:110px;border-radius:12px;opacity:.75;transform:scaleX(-1);z-index:6}
+video{position:fixed;right:10px;bottom:10px;width:110px;border-radius:12px;opacity:.75;transform:scaleX(-1);z-index:6}video.big{right:0;bottom:0;width:100%;height:100%;object-fit:cover;opacity:1;border-radius:0;z-index:6}
 </style></head><body>
 <div id="ui"><h1>👀 みつめてあそぼ！</h1>
 <p>内カメラで視線を読み取ります。<br>映像はこの端末の中だけで処理し、外へ送りません。</p>
@@ -29,7 +29,7 @@ video{position:fixed;right:10px;bottom:10px;width:110px;border-radius:12px;opaci
 疾病や傷病に基づくお困りごとについては、専門の医療機関の指導に従うことをおすすめします。<br>
 【使い方】モードを選んでカメラをはじめ、黄色い星を順番に見つめて視線を合わせます。あとは風船などを見つめると反応します。<br>
 タブレットはスマホスタンドのような固定できる器具で、顔の正面に来るよう高さと角度を合わせて使うと安定します。落下しないようしっかり固定してください。</p><p id="err"></p></div>
-<div id="guide" style="position:fixed;inset:0;display:none;background:linear-gradient(#ffeef5,#e8f6ff);z-index:7;text-align:center;padding-top:24px">
+<div id="guide" style="position:fixed;inset:0;display:none;background:rgba(255,238,245,.25);z-index:7;text-align:center;padding-top:24px">
 <h2>顔をガイドに合わせてね</h2>
 <svg width="260" height="340" viewBox="0 0 260 340"><ellipse cx="130" cy="170" rx="105" ry="150" fill="none" stroke="#f4a7c3" stroke-width="4" stroke-dasharray="10 8"/>
 <ellipse cx="88" cy="140" rx="26" ry="14" fill="none" stroke="#7fb3d5" stroke-width="3" stroke-dasharray="6 5"/>
@@ -104,7 +104,7 @@ $('start').onclick=async()=>{
    const r=irisRatio(lm);samples.push(r);const g=mapGaze(r);gaze=gaze?{x:gaze.x*.82+g.x*.18,y:gaze.y*.82+g.y*.18}:g;});
   const cam=new Camera($('cam'),{onFrame:async()=>{await fm.send({image:$('cam')})},width:640,height:480,facingMode:'user'});
   await cam.start();
-  $('ui').style.display='none';$('guide').style.display='block';$('guideOk').onclick=()=>{$('guide').style.display='none';$('cal').style.display='block';showCal()};
+  $('ui').style.display='none';$('guide').style.display='block';$('cam').classList.add('big');$('guideOk').onclick=()=>{$('guide').style.display='none';$('cam').classList.remove('big');$('cal').style.display='block';showCal()};
  }catch(e){$('err').textContent='カメラを開けませんでした。ブラウザのカメラ許可を確認してね。'}
 };
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
