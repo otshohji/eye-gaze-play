@@ -1,0 +1,92 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>みつめてあそぼ！</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ffd166">
+<style>body{margin:0;font-family:sans-serif;background:linear-gradient(#ffeef5,#e8f6ff 55%,#fff7d6);color:#445;overflow:hidden}
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px}
+button{font-size:22px;padding:16px 34px;border-radius:999px;border:0;background:#ffd166;color:#333}
+#stage{position:fixed;inset:0;display:none;background:linear-gradient(#bfe7ff,#fff7d6)}
+.balloon{position:absolute;width:150px;height:180px;border-radius:50%;display:grid;place-items:center;font-size:64px;transition:transform .2s;box-shadow:inset -18px -18px 30px rgba(0,0,0,.18)}
+.balloon small{font-size:16px;color:#333;background:#fff;border-radius:999px;padding:2px 10px}
+#dot{position:fixed;width:26px;height:26px;border-radius:50%;background:rgba(255,80,80,.85);border:3px solid #fff;transform:translate(-50%,-50%);z-index:9;display:none;pointer-events:none}
+#cal{position:fixed;inset:0;display:none;background:linear-gradient(#ffeef5,#e8f6ff);z-index:8}
+#calDot{position:absolute;width:54px;height:54px;border-radius:50%;background:#ffd166;transform:translate(-50%,-50%);display:grid;place-items:center;font-size:28px}
+#msg{position:fixed;top:14px;left:0;right:0;text-align:center;font-size:22px;color:#234;z-index:5;text-shadow:0 1px #fff}
+video{position:fixed;right:10px;bottom:10px;width:110px;border-radius:12px;opacity:.75;transform:scaleX(-1);z-index:6}
+</style></head><body>
+<div id="ui"><h1>👀 みつめてあそぼ！</h1>
+<p>内カメラで視線を読み取ります。<br>映像はこの端末の中だけで処理し、外へ送りません。</p>
+<p>まず、黄色い星を順番に見つめてね。</p>
+<button id="start">カメラをはじめる</button>
+<p style="max-width:640px;font-size:14px;line-height:1.7;background:rgba(255,255,255,.65);border-radius:16px;padding:12px 16px">
+このアプリは、視線入力で「遊ぶこと」をコンセプトにしたものです。医学的な効果を保証するものではありません。
+疾病や傷病に基づくお困りごとについては、専門の医療機関の指導に従うことをおすすめします。</p><p id="err"></p></div>
+<div id="cal"><div id="calDot">⭐</div></div>
+<div id="stage"><div id="msg">風船を見つめてね</div></div>
+<div id="dot"></div><video id="cam" autoplay playsinline muted></video>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let gaze=null, samples=[], calib=[], calIdx=0, playing=false, dwell={id:null,t:0};
+const calPoints=[[.5,.5],[.15,.2],[.85,.2],[.15,.8],[.85,.8]];
+const balloons=[{x:.18,y:.35,c:'#ff8fab',e:'🎈'},{x:.5,y:.25,c:'#ffd166',e:'⭐'},{x:.82,y:.35,c:'#8ecae6',e:'🫧'},{x:.32,y:.72,c:'#95d5b2',e:'🍀'},{x:.68,y:.72,c:'#cdb4db',e:'🌸'}];
+function irisRatio(lm){
+ // left eye corners 33,133 iris 468 ; right 362,263 iris 473
+ const lx=(lm[468].x-lm[33].x)/(lm[133].x-lm[33].x);
+ const rx=(lm[473].x-lm[362].x)/(lm[263].x-lm[362].x);
+ const ly=(lm[468].y-lm[159].y)/(lm[145].y-lm[159].y);
+ const ry=(lm[473].y-lm[386].y)/(lm[374].y-lm[386].y);
+ return {x:1-(lx+rx)/2,y:(ly+ry)/2};
+}
+function mapGaze(r){
+ if(calib.length<5) return r;
+ // simple linear fit per axis
+ const fit=(a,b)=>{const n=a.length,ma=a.reduce((s,v)=>s+v,0)/n,mb=b.reduce((s,v)=>s+v,0)/n;
+  let num=0,den=0;for(let i=0;i<n;i++){num+=(a[i]-ma)*(b[i]-mb);den+=(a[i]-ma)**2}
+  const k=den?num/den:1;return v=>mb+k*(v-ma)};
+ const fx=fit(calib.map(c=>c.r.x),calib.map(c=>c.p[0]));
+ const fy=fit(calib.map(c=>c.r.y),calib.map(c=>c.p[1]));
+ return {x:Math.min(1,Math.max(0,fx(r.x))),y:Math.min(1,Math.max(0,fy(r.y)))};
+}
+function showCal(){
+ const p=calPoints[calIdx];const d=$('calDot');
+ d.style.left=p[0]*100+'%';d.style.top=p[1]*100+'%';samples=[];
+ setTimeout(()=>{ if(samples.length){const avg={x:samples.reduce((s,v)=>s+v.x,0)/samples.length,y:samples.reduce((s,v)=>s+v.y,0)/samples.length};calib.push({r:avg,p});}
+  calIdx++; if(calIdx<calPoints.length) showCal(); else startPlay(); },2200);
+}
+function startPlay(){
+ $('cal').style.display='none';$('stage').style.display='block';playing=true;
+ const st=$('stage');
+ balloons.forEach((b,i)=>{const el=document.createElement('div');el.className='balloon';el.id='b'+i;
+  el.style.left=`calc(${b.x*100}% - 75px)`;el.style.top=`calc(${b.y*100}% - 90px)`;el.style.background=b.c;
+  el.innerHTML=`<div>${b.e}<br><small>みつめてね</small></div>`;st.appendChild(el);});
+ requestAnimationFrame(loop);
+}
+function loop(){
+ if(gaze){const d=$('dot');d.style.display='block';d.style.left=gaze.x*100+'%';d.style.top=gaze.y*100+'%';
+  let hit=null;balloons.forEach((b,i)=>{if(Math.hypot(gaze.x-b.x,gaze.y-b.y)<.16)hit=i});
+  balloons.forEach((b,i)=>{const el=$('b'+i);if(el)el.style.transform=i===hit?'scale(1.18)':'scale(1)'});
+  if(hit!==null){ if(dwell.id!==hit)dwell={id:hit,t:performance.now()};
+   else if(performance.now()-dwell.t>1200){pop(hit);dwell={id:null,t:0}} }
+  else dwell={id:null,t:0};
+ }
+ if(playing)requestAnimationFrame(loop);
+}
+function pop(i){const el=$('b'+i);if(!el)return;el.innerHTML='<div>✨<br><small>できた！</small></div>';el.style.background='#fff';
+ $('msg').textContent='できたね！ つぎも見つめてね';
+ try{const ctx=new AudioContext(),o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=880;
+ g.gain.setValueAtTime(.08,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.5);
+ o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.5)}catch(e){}
+ setTimeout(()=>{el.innerHTML=`<div>${balloons[i].e}<br><small>みつめてね</small></div>`;el.style.background=balloons[i].c},1800);
+}
+$('start').onclick=async()=>{
+ try{
+  const fm=new FaceMesh({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}`});
+  fm.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
+  fm.onResults(res=>{const lm=res.multiFaceLandmarks&&res.multiFaceLandmarks[0];if(!lm)return;
+   const r=irisRatio(lm);samples.push(r);gaze=mapGaze(r);});
+  const cam=new Camera($('cam'),{onFrame:async()=>{await fm.send({image:$('cam')})},width:640,height:480,facingMode:'user'});
+  await cam.start();
+  $('ui').style.display='none';$('cal').style.display='block';showCal();
+ }catch(e){$('err').textContent='カメラを開けませんでした。ブラウザのカメラ許可を確認してね。'}
+};
+</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
