@@ -55,7 +55,14 @@
   #toTitle{position:absolute;top:10px;right:10px;font-size:15px;padding:8px 16px;z-index:6;background:rgba(255,255,255,.85)}
   video{position:fixed;right:10px;bottom:10px;width:110px;border-radius:12px;opacity:.75;transform:scaleX(-1);z-index:6}
   video.big{right:0;bottom:0;width:100%;height:100%;object-fit:cover;opacity:1;border-radius:0;z-index:6}
-  @media (max-width:560px){#modes{grid-template-columns:repeat(2,minmax(132px,1fr));width:100%}#guideOk{right:14px;bottom:14px}}
+  .carebar{position:absolute;top:10px;left:10px;z-index:6;display:flex;gap:8px}
+  .carebar button{font-size:15px;padding:10px 16px;min-height:48px;background:rgba(255,255,255,.9)}
+  #pauseOverlay{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(255,247,214,.94);text-align:center;padding:24px}
+  #score{position:absolute;left:14px;bottom:12px;z-index:6;font-size:22px;font-weight:800;background:rgba(255,255,255,.85);border-radius:999px;padding:6px 18px}
+  #guideBack{position:absolute;left:24px;bottom:24px;z-index:3}
+  #calSkip{position:absolute;right:20px;bottom:20px;z-index:3}
+  .steps{text-align:left;line-height:2}
+  @media (max-width:560px){#modes{grid-template-columns:repeat(2,minmax(132px,1fr));width:100%}#guideOk{right:14px;bottom:14px}#guideBack{left:14px;bottom:14px}.carebar button{font-size:14px;padding:8px 12px}}
 </style>
 </head>
 <body>
@@ -72,8 +79,15 @@
   <h2>使い方</h2>
   <div class="card">
     <p><b>カメラとスタンド</b><br>タブレットはスマホスタンドのような固定できる器具で、顔の正面に来るよう高さと角度を合わせてください。落下しないよう、しっかり固定してください。</p>
-    <p><b>遊び方</b><br>モードを選んでカメラをはじめ、顔ガイドに合わせます。黄色い星を順番に見つめて視線を合わせたら、風船などを見つめると反応します。</p>
-    <p><b>モード</b><br>🎈 ふうせん：真ん中の1つを見つめる<br>🌈 かくれんぼ：全体に散らばったものを見る<br>🔄 おいかけっこ：光っているものだけを見る<br>✨ ほしあつめ：視線で当てにいく</p>
+    <p><b>遊び方</b></p>
+    <ol class="steps">
+      <li>あそび方を選ぶ（設定は介助者向け）</li>
+      <li>カメラをはじめて、顔をガイドに合わせる</li>
+      <li>黄色い星を順番に見つめて視線を合わせる</li>
+      <li>風船などを見つめると反応する</li>
+    </ol>
+    <p>遊んでいる途中で止めたいときは、左上の「一時停止」から、あそび方の変更や視線合わせのやり直しができます。</p>
+    <p><b>モード</b><br>🎈 ふうせん：真ん中の1つを見つめる（1か所に視線を集める遊び）<br>🌈 かくれんぼ：全体に散らばったものを見る（視線を広く配る遊び）<br>🔄 おいかけっこ：光っているものだけを見る（視線を切り替える遊び）<br>✨ ほしあつめ：視線で当てにいく（視線を思いどおりに動かす遊び）</p>
   </div>
   <button id="howtoBack" class="secondary">タイトルへ戻る</button>
 </section>
@@ -112,11 +126,24 @@
     <path class="guide-line" d="M130 160 L118 205 L142 205" fill="none" stroke="#3d9970" stroke-width="4" stroke-dasharray="6 5"/>
     <ellipse class="guide-line" cx="130" cy="245" rx="34" ry="14" fill="none" stroke="#d96c75" stroke-width="4" stroke-dasharray="6 5"/>
   </svg>
+  <button id="guideBack" class="secondary">戻る</button>
   <button id="guideOk">セット完了</button>
 </div>
 
-<div id="cal"><div id="calProg"></div><div id="calMsg">黄色い星を見つめてね</div><div id="calDot">⭐</div></div>
-<div id="stage"><div id="msg">風船を見つめてね</div><button id="toTitle" onclick="location.reload()">タイトルへ</button></div>
+<div id="cal"><div id="calProg"></div><div id="calMsg">黄色い星を見つめてね</div><div id="calDot">⭐</div><button id="calSkip" class="secondary">視線合わせを飛ばす</button></div>
+<div id="stage"><div id="msg">風船を見つめてね</div>
+  <div class="carebar"><button id="pauseBtn">一時停止</button></div>
+  <div id="score" aria-label="できた数">⭐ 0</div>
+</div>
+<div id="pauseOverlay">
+  <h2>一時停止中</h2>
+  <button id="resumeBtn" class="primary">つづける</button>
+  <div class="row">
+    <button id="changeModeBtn" class="secondary">あそび方を変える</button>
+    <button id="recalBtn" class="secondary">視線合わせをやり直す</button>
+    <button id="toTitle" class="secondary">タイトルへ</button>
+  </div>
+</div>
 <div id="dot"></div>
 <video id="cam" autoplay playsinline muted></video>
 
@@ -124,7 +151,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let mode='spread', gaze=null, samples=[], calib=[], calIdx=0, calRetry=0, playing=false, dwell={id:null,t:0}, audioCtx=null;
+let mode=localStorage.getItem('egp-mode')||'spread', gaze=null, samples=[], calib=[], calIdx=0, calRetry=0, playing=false, paused=false, score=0, cameraStarted=false, dwell={id:null,t:0}, audioCtx=null;
 const calPoints=[[.5,.5],[.15,.2],[.85,.2],[.15,.8],[.85,.8]];
 const balloons=[
   {x:.18,y:.38,c:'#ff8fab',e:'🎈'},
@@ -140,12 +167,19 @@ $('startBtn').onclick=()=>showScreen('modeScreen');
 $('howtoBtn').onclick=()=>showScreen('howtoScreen');
 $('howtoBack').onclick=()=>showScreen('titleScreen');
 $('modeBack').onclick=()=>showScreen('titleScreen');
-document.querySelectorAll('#modes button').forEach(b=>{
-  b.onclick=()=>{
-    mode=b.dataset.mode;
-    document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
-  };
+function selectMode(m){
+  mode=m; localStorage.setItem('egp-mode',m);
+  document.querySelectorAll('#modes button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.mode===m)));
+}
+document.querySelectorAll('#modes button').forEach(b=>{ b.onclick=()=>selectMode(b.dataset.mode); });
+selectMode(mode);
+['dwellSec','vol'].forEach(id=>{
+  const saved=localStorage.getItem('egp-'+id);
+  if(saved!==null) $(id).value=saved;
+  $(id).onchange=()=>localStorage.setItem('egp-'+id,$(id).value);
 });
+$('showDot').checked=localStorage.getItem('egp-showDot')!=='0';
+$('showDot').onchange=()=>localStorage.setItem('egp-showDot',$('showDot').checked?'1':'0');
 function beep(freq=760,dur=.28,scale=1){
   const vol=Number($('vol').value);
   if(!vol) return;
@@ -193,11 +227,21 @@ function updateGuide(lm){
   const cx=1-(minX+maxX)/2, cy=(minY+maxY)/2, w=maxX-minX;
   const aligned=Math.abs(cx-.5)<.16 && cy>.3 && cy<.72 && w>.2 && w<.58;
   $('guide').classList.toggle('aligned',aligned);
-  $('guideStatus').textContent=aligned?'いい感じ！ そのままで大丈夫':'顔を枠の中に入れてね';
+  let guideMsg='いい感じ！ そのままで大丈夫';
+  if(!aligned){
+    if(w<=.2) guideMsg='もう少し近づいてね';
+    else if(w>=.58) guideMsg='もう少し離れてね';
+    else if(cx<.34) guideMsg='顔を右へ寄せてね';
+    else if(cx>.66) guideMsg='顔を左へ寄せてね';
+    else if(cy<=.3) guideMsg='顔を下へ寄せてね';
+    else if(cy>=.72) guideMsg='顔を上へ寄せてね';
+    else guideMsg='顔を枠の中に入れてね';
+  }
+  $('guideStatus').textContent=guideMsg;
 }
 function showCal(){
   const p=calPoints[calIdx], d=$('calDot');
-  $('calProg').textContent='●'.repeat(calIdx)+'○'.repeat(calPoints.length-calIdx);
+  $('calProg').textContent='●'.repeat(calIdx)+'○'.repeat(calPoints.length-calIdx)+'  '+(calIdx+1)+' / '+calPoints.length;
   $('calMsg').textContent='黄色い星を見つめてね';
   d.style.left=p[0]*100+'%'; d.style.top=p[1]*100+'%';
   beep(660,.22,.55);
@@ -225,8 +269,11 @@ function activeBalloons(){
 function startPlay(){
   $('cal').style.display='none';
   $('stage').style.display='block';
-  playing=true;
+  playing=true; paused=false; score=0;
+  $('score').textContent='⭐ 0';
+  $('pauseOverlay').style.display='none';
   const st=$('stage');
+  st.querySelectorAll('.balloon').forEach(el=>el.remove());
   activeBalloons().forEach((b,i)=>{
     const el=document.createElement('div');
     el.className='balloon'; el.id='b'+i;
@@ -238,6 +285,7 @@ function startPlay(){
   requestAnimationFrame(loop);
 }
 function loop(){
+  if(paused){ if(playing) requestAnimationFrame(loop); return; }
   if(gaze){
     const d=$('dot');
     d.style.display=$('showDot').checked?'block':'none';
@@ -283,6 +331,7 @@ function pop(i){
   el.style.background='#fff';
   el.style.setProperty('--s','1.34');
   el.classList.remove('dwelling');
+  score++; $('score').textContent='⭐ '+score;
   $('msg').textContent='できたね！ つぎも見つめてね';
   beep(880,.45,1);
   setTimeout(()=>beep(1174,.4,.75),140);
@@ -292,8 +341,44 @@ function pop(i){
     el.style.setProperty('--s','1');
   },1800);
 }
+function openGuide(){
+  showScreen('none');
+  $('stage').style.display='none';
+  $('pauseOverlay').style.display='none';
+  $('guide').style.display='block';
+  $('cam').classList.add('big');
+}
+$('guideBack').onclick=()=>{
+  $('guide').style.display='none';
+  $('cam').classList.remove('big');
+  showScreen('modeScreen');
+};
+$('calSkip').onclick=()=>{ calib=[]; startPlay(); };
+$('pauseBtn').onclick=()=>{ paused=true; $('pauseOverlay').style.display='flex'; };
+$('resumeBtn').onclick=()=>{ paused=false; $('pauseOverlay').style.display='none'; };
+$('changeModeBtn').onclick=()=>{
+  playing=false; paused=false;
+  $('pauseOverlay').style.display='none';
+  $('stage').style.display='none';
+  $('dot').style.display='none';
+  showScreen('modeScreen');
+};
+$('recalBtn').onclick=()=>{
+  playing=false; paused=false;
+  $('pauseOverlay').style.display='none';
+  $('stage').style.display='none';
+  openGuide();
+};
+$('toTitle').onclick=()=>{
+  playing=false; paused=false;
+  $('pauseOverlay').style.display='none';
+  $('stage').style.display='none';
+  $('dot').style.display='none';
+  showScreen('titleScreen');
+};
 $('cameraBtn').onclick=async()=>{
   $('err').textContent='';
+  if(cameraStarted){ openGuide(); return; }
   try{
     if(Number($('vol').value)){
       audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
@@ -319,9 +404,8 @@ $('cameraBtn').onclick=async()=>{
     });
     const cam=new Camera($('cam'),{onFrame:async()=>{await fm.send({image:$('cam')})},width:640,height:480,facingMode:'user'});
     await cam.start();
-    showScreen('none');
-    $('guide').style.display='block';
-    $('cam').classList.add('big');
+    cameraStarted=true;
+    openGuide();
     $('guideOk').onclick=()=>{
       $('guide').style.display='none';
       $('cam').classList.remove('big');
