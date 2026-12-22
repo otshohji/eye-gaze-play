@@ -165,7 +165,13 @@ function irisRatio(lm){
   const rx=(lm[473].x-lm[362].x)/(lm[263].x-lm[362].x);
   const ly=(lm[468].y-lm[159].y)/(lm[145].y-lm[159].y);
   const ry=(lm[473].y-lm[386].y)/(lm[374].y-lm[386].y);
-  return {x:1-(lx+rx)/2,y:(ly+ry)/2};
+  // まばたき中は虹彩が隠れて値が暴れるので、そのフレームは捨てる
+  const openL=(lm[145].y-lm[159].y), openR=(lm[374].y-lm[386].y);
+  const widthL=Math.abs(lm[133].x-lm[33].x), widthR=Math.abs(lm[263].x-lm[362].x);
+  if(openL/widthL<0.12||openR/widthR<0.12) return null;
+  // 頭の位置（鼻先）のずれを少し差し引く
+  const headX=(lm[1].x-0.5)*0.35, headY=(lm[1].y-0.5)*0.25;
+  return {x:1-(lx+rx)/2-headX,y:(ly+ry)/2-headY};
 }
 function mapGaze(r){
   if(calib.length<5) return r;
@@ -306,9 +312,10 @@ $('cameraBtn').onclick=async()=>{
       }
       updateGuide(lm);
       const r=irisRatio(lm);
+      if(!r) return;
       samples.push(r);
       const g=mapGaze(r);
-      gaze=gaze?{x:gaze.x*.76+g.x*.24,y:gaze.y*.76+g.y*.24}:g;
+      if(gaze&&Math.hypot(g.x-gaze.x,g.y-gaze.y)<0.012){}else gaze=gaze?{x:gaze.x*.84+g.x*.16,y:gaze.y*.84+g.y*.16}:g;
     });
     const cam=new Camera($('cam'),{onFrame:async()=>{await fm.send({image:$('cam')})},width:640,height:480,facingMode:'user'});
     await cam.start();
