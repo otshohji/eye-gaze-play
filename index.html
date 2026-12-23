@@ -107,6 +107,12 @@
     <label>音
       <select id="vol"><option value="0">なし</option><option value="0.04">小</option><option value="0.08" selected>中</option></select>
     </label>
+    <label>顔の向きを参考にする
+      <input type="checkbox" id="headAssistOn" checked>
+    </label>
+    <label>顔の向きの割合 <span id="headAssistVal">30%</span>
+      <input type="range" id="headAssist" min="0" max="50" step="5" value="30">
+    </label>
     <label><input type="checkbox" id="showDot" checked> 視線の点を表示</label>
   </div>
   <div class="row">
@@ -181,6 +187,15 @@ selectMode(mode);
 });
 $('showDot').checked=localStorage.getItem('egp-showDot')!=='0';
 $('showDot').onchange=()=>localStorage.setItem('egp-showDot',$('showDot').checked?'1':'0');
+$('headAssist').value=localStorage.getItem('egp-headAssist')||'30';
+$('headAssistOn').checked=localStorage.getItem('egp-headAssistOn')!=='0';
+const syncHeadAssist=()=>{
+  $('headAssistVal').textContent=$('headAssist').value+'%';
+  $('headAssist').disabled=!$('headAssistOn').checked;
+};
+syncHeadAssist();
+$('headAssist').oninput=()=>{syncHeadAssist();localStorage.setItem('egp-headAssist',$('headAssist').value);};
+$('headAssistOn').onchange=()=>{syncHeadAssist();localStorage.setItem('egp-headAssistOn',$('headAssistOn').checked?'1':'0');};
 function beep(freq=760,dur=.28,scale=1){
   const vol=Number($('vol').value);
   if(!vol) return;
@@ -206,7 +221,19 @@ function irisRatio(lm){
   if(openL/widthL<0.12||openR/widthR<0.12) return null;
   // 頭の位置（鼻先）のずれを少し差し引く
   const headX=(lm[1].x-0.5)*0.35, headY=(lm[1].y-0.5)*0.25;
-  return {x:1-(lx+rx)/2-headX,y:(ly+ry)/2-headY};
+  const iris={x:1-(lx+rx)/2-headX,y:(ly+ry)/2-headY};
+  // 顔の向き（鼻先と両目の位置関係）を少し混ぜる。
+  // 眼球の動きが小さい子でも方向を拾えるが、比重を上げすぎると
+  // 「目で見る」より「顔を向ける」遊びになるので設定で調整できるようにする。
+  const on=document.getElementById('headAssistOn');
+  const w=on&&!on.checked?0:Number((document.getElementById('headAssist')||{}).value||30)/100;
+  if(!w) return iris;
+  const eyeMidX=(lm[33].x+lm[263].x)/2, eyeMidY=(lm[33].y+lm[263].y)/2;
+  const faceW=Math.max(.05,Math.abs(lm[263].x-lm[33].x));
+  const yaw=(lm[1].x-eyeMidX)/faceW;          // 顔の左右の向き
+  const pitch=(lm[1].y-eyeMidY)/faceW-0.32;   // 顔の上下の向き（正面を0付近に）
+  const head={x:Math.min(1,Math.max(0,.5-yaw*1.4)),y:Math.min(1,Math.max(0,.5+pitch*1.2))};
+  return {x:iris.x*(1-w)+head.x*w,y:iris.y*(1-w)+head.y*w};
 }
 function mapGaze(r){
   if(calib.length<5) return r;
