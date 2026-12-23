@@ -87,7 +87,7 @@
       <li>風船などを見つめると反応する</li>
     </ol>
     <p>遊んでいる途中で止めたいときは、左上の「一時停止」から、あそび方の変更や視線合わせのやり直しができます。</p>
-    <p><b>モード</b><br>🎈 ふうせん：真ん中の1つを見つめる（1か所に視線を集める遊び）<br>🌈 かくれんぼ：全体に散らばったものを見る（視線を広く配る遊び）<br>🔄 おいかけっこ：光っているものだけを見る（視線を切り替える遊び）<br>✨ ほしあつめ：視線で当てにいく（視線を思いどおりに動かす遊び）</p>
+    <p><b>モード</b><br>🎈 ふうせん：真ん中の1つを見つめる（1か所に視線を集める遊び）<br>🌈 かくれんぼ：全体に散らばったものを見る（視線を広く配る遊び）<br>🔄 おいかけっこ：うさぎさんを目で追いかける（視線を切り替える遊び）<br>✨ ほしあつめ：視線で当てにいく（視線を思いどおりに動かす遊び）</p>
   </div>
   <button id="howtoBack" class="secondary">タイトルへ戻る</button>
 </section>
@@ -97,7 +97,7 @@
   <div id="modes">
     <button type="button" data-mode="focus" aria-pressed="false"><span class="icon">🎈</span><span class="name">ふうせん</span><span class="desc">まん中の1つ</span></button>
     <button type="button" data-mode="spread" aria-pressed="true"><span class="icon">🌈</span><span class="name">かくれんぼ</span><span class="desc">全体に散らばる</span></button>
-    <button type="button" data-mode="switch" aria-pressed="false"><span class="icon">🔄</span><span class="name">おいかけっこ</span><span class="desc">光っているものだけ</span></button>
+    <button type="button" data-mode="switch" aria-pressed="false"><span class="icon">🔄</span><span class="name">おいかけっこ</span><span class="desc">うさぎさんを追う</span></button>
     <button type="button" data-mode="control" aria-pressed="false"><span class="icon">✨</span><span class="name">ほしあつめ</span><span class="desc">視線で当てにいく</span></button>
   </div>
   <div class="settings" aria-label="介助者向け設定">
@@ -151,6 +151,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
 <script>
 const $=id=>document.getElementById(id);
+let rabbit={x:.5,y:.5,tx:.8,ty:.35,speed:.16,last:0,caughtUntil:0};
 let mode=localStorage.getItem('egp-mode')||'spread', gaze=null, samples=[], calib=[], calIdx=0, calRetry=0, playing=false, paused=false, score=0, cameraStarted=false, dwell={id:null,t:0}, audioCtx=null;
 const calPoints=[[.5,.5],[.15,.2],[.85,.2],[.15,.8],[.85,.8]];
 const balloons=[
@@ -274,7 +275,16 @@ function startPlay(){
   $('pauseOverlay').style.display='none';
   const st=$('stage');
   st.querySelectorAll('.balloon').forEach(el=>el.remove());
-  activeBalloons().forEach((b,i)=>{
+  if(mode==='switch'){
+    rabbit={x:.5,y:.55,tx:.82,ty:.35,speed:.16,last:performance.now(),caughtUntil:0};
+    const el=document.createElement('div');
+    el.className='balloon'; el.id='rabbit';
+    el.style.background='#ffeef5';
+    el.innerHTML='<div>🐰<br><small>おいかけてね</small></div>';
+    st.appendChild(el);
+    $('msg').textContent='うさぎさんを目で追いかけてね';
+  }
+  (mode==='switch'?[]:activeBalloons()).forEach((b,i)=>{
     const el=document.createElement('div');
     el.className='balloon'; el.id='b'+i;
     el.style.left=b.x*100+'%'; el.style.top=b.y*100+'%'; el.style.background=b.c;
@@ -290,7 +300,7 @@ function loop(){
     const d=$('dot');
     d.style.display=$('showDot').checked?'block':'none';
     d.style.left=gaze.x*100+'%'; d.style.top=gaze.y*100+'%';
-    const list=activeBalloons();
+    const list=mode==='switch'?[]:activeBalloons();
     let hit=null;
     list.forEach((b,i)=>{
       const dx=(gaze.x-b.x)*innerWidth, dy=(gaze.y-b.y)*innerHeight;
@@ -298,13 +308,41 @@ function loop(){
       if(Math.hypot(dx,dy)<radius) hit=i;
     });
     if(mode==='switch'){
-      const target=Math.floor(performance.now()/4000)%list.length;
-      list.forEach((b,i)=>{
-        const el=$('b'+i);
-        if(el) el.style.outline=i===target?'7px solid #ffd166':'none';
-      });
-      if(hit!==target) hit=null;
-      $('msg').textContent='光ってるのを見つめてね';
+      const nowR=performance.now();
+      const dt=Math.min(.05,(nowR-rabbit.last)/1000); rabbit.last=nowR;
+      if(nowR>rabbit.caughtUntil){
+        const dx=rabbit.tx-rabbit.x, dy=rabbit.ty-rabbit.y, dist=Math.hypot(dx,dy);
+        if(dist<.03){
+          rabbit.tx=.14+Math.random()*.72; rabbit.ty=.24+Math.random()*.58;
+        }else{
+          rabbit.x+=dx/dist*rabbit.speed*dt;
+          rabbit.y+=dy/dist*rabbit.speed*dt;
+        }
+      }
+      const el=$('rabbit');
+      if(el){
+        el.style.left=rabbit.x*100+'%'; el.style.top=rabbit.y*100+'%';
+        const dx=(gaze.x-rabbit.x)*innerWidth, dy=(gaze.y-rabbit.y)*innerHeight;
+        const radius=Math.min(innerWidth,innerHeight)*.16+28;
+        const near=Math.hypot(dx,dy)<radius && nowR>rabbit.caughtUntil;
+        hit=near?0:null;
+        const dwellMsR=Number($('dwellSec').value);
+        if(hit!==null && dwell.id!==hit) dwell={id:hit,t:nowR};
+        if(hit===null) dwell={id:null,t:0};
+        el.style.setProperty('--s',near?'1.16':'1');
+        el.classList.toggle('dwelling',near);
+        el.style.setProperty('--p',near?Math.min(1,(nowR-dwell.t)/dwellMsR):0);
+        if(hit!==null && nowR-dwell.t>=dwellMsR){
+          score++; $('score').textContent='⭐ '+score;
+          $('msg').textContent='つかまえた！ うさぎさん、また逃げるよ';
+          el.innerHTML='<div>🐰💨<br><small>つかまえた！</small></div>';
+          beep(880,.45,1); setTimeout(()=>beep(1174,.4,.75),140);
+          rabbit.caughtUntil=nowR+1400;
+          rabbit.speed=Math.min(.30,rabbit.speed+.015);
+          dwell={id:null,t:0};
+          setTimeout(()=>{ el.innerHTML='<div>🐰<br><small>おいかけてね</small></div>'; $('msg').textContent='うさぎさんを目で追いかけてね'; },1400);
+        }
+      }
     }
     if(mode==='control') $('msg').textContent='視線で当てにいってね';
     const dwellMs=Number($('dwellSec').value), now=performance.now();
