@@ -29,5 +29,11 @@
 
 専用装置の代わりではなく、視線入力の入口として使ってください。細かい操作が必要になったら、専用装置の利用をご検討ください。
 
+## 使っているAIについて
+顔と虹彩の位置の推定には、GoogleのMediaPipe Face Meshを使っています。文章や画像を作る生成AIではなく、カメラ映像から目・鼻・口・虹彩の位置を点で推定する機械学習モデルです。
+
+MediaPipeはApache License 2.0で公開されており、無料で商用利用もできます。映像の処理は端末の中で行い、映像を外へ送ることはありません。初回だけ、MediaPipeの部品をネットから読み込みます。
+
 ## ライセンス
-MIT License
+このアプリ：MIT License
+MediaPipe Face Mesh：Apache License 2.0（Google）
